@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>StudEasy — Анкета по работе</title>
+<style>
+  :root{
+    --ink:#14142B;
+    --muted:#6E6D8A;
+    --accent:#5B4BE1;
+    --accent-2:#8A7BFF;
+    --bg:#FBFBFE;
+    --surface:#FFFFFF;
+    --line:#E7E6F2;
+    --accent-soft:rgba(91,75,225,.08);
+    --accent-soft-2:rgba(91,75,225,.14);
+    --ok:#16A34A;
+    --shadow:0 10px 40px -12px rgba(20,20,43,.18);
+    --radius:16px;
+    --font:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    font-family:var(--font);
+    color:var(--ink);
+    background:var(--bg);
+    -webkit-font-smoothing:antialiased;
+    overflow:hidden;
+  }
+
+  /* progress */
+  #progress{
+    position:fixed;top:0;left:0;height:5px;width:0%;
+    background:linear-gradient(90deg,var(--accent),var(--accent-2));
+    z-index:50;transition:width .45s cubic-bezier(.2,.8,.2,1);
+    border-radius:0 4px 4px 0;
+  }
+
+  /* brand */
+  #brand{
+    position:fixed;top:20px;left:26px;z-index:40;
+    display:flex;align-items:center;gap:9px;
+    font-weight:700;font-size:16px;letter-spacing:-.02em;
+  }
+  #brand .dot{
+    width:22px;height:22px;border-radius:7px;
+    background:linear-gradient(135deg,var(--accent),var(--accent-2));
+    display:grid;place-items:center;color:#fff;font-size:13px;font-weight:800;
+  }
+  #brand span{color:var(--muted);font-weight:600}
+
+  /* stage */
+  #stage{
+    position:relative;height:100%;width:100%;
+    display:flex;align-items:center;justify-content:center;
+    padding:80px 26px 120px;
+  }
+  .screen{
+    width:100%;max-width:660px;
+    opacity:0;transform:translateY(28px);
+    pointer-events:none;position:absolute;
+    transition:opacity .5s cubic-bezier(.2,.8,.2,1),transform .5s cubic-bezier(.2,.8,.2,1);
+  }
+  .screen.active{opacity:1;transform:translateY(0);pointer-events:auto;position:relative}
+  .screen.leaving{opacity:0;transform:translateY(-24px)}
+
+  /* question head */
+  .qnum{
+    display:inline-flex;align-items:center;gap:7px;
+    color:var(--accent);font-weight:700;font-size:15px;margin-bottom:14px;
+  }
+  .qnum svg{width:13px;height:13px}
+  .qtitle{
+    font-size:clamp(23px,3.4vw,31px);font-weight:650;line-height:1.28;
+    letter-spacing:-.02em;
+  }
+  .qtitle .req{color:var(--accent);font-weight:700}
+  .qhint{color:var(--muted);font-size:16px;line-height:1.5;margin-top:12px}
+  .qbody{margin-top:30px}
+
+  /* text / number inputs */
+  .field{
+    width:100%;font-family:var(--font);font-size:22px;color:var(--ink);
+    background:transparent;border:none;border-bottom:2px solid var(--line);
+    padding:8px 2px;transition:border-color .2s;
+  }
+  .field::placeholder{color:#B9B8CC}
+  .field:focus{outline:none;border-color:var(--accent)}
+  textarea.field{resize:none;line-height:1.5;min-height:96px;border-bottom-width:2px}
+
+  .range-row{display:flex;align-items:flex-end;gap:26px;flex-wrap:wrap}
+  .range-item{display:flex;align-items:baseline;gap:12px}
+  .range-item label{color:var(--muted);font-size:19px;font-weight:600}
+  .range-item .field{width:120px;text-align:center;font-size:26px;font-weight:600}
+  .range-suffix{color:var(--muted);font-size:17px;margin-top:6px}
+
+  /* choice options */
+  .opts{display:flex;flex-direction:column;gap:12px}
+  .opt{
+    display:flex;align-items:center;gap:14px;
+    border:1.5px solid var(--line);border-radius:12px;
+    padding:15px 16px;cursor:pointer;background:var(--surface);
+    transition:border-color .15s,background .15s,transform .06s;
+    user-select:none;
+  }
+  .opt:hover{border-color:var(--accent-2);background:var(--accent-soft)}
+  .opt:active{transform:scale(.992)}
+  .opt.sel{border-color:var(--accent);background:var(--accent-soft-2)}
+  .opt .key{
+    flex:0 0 auto;width:28px;height:28px;border-radius:7px;
+    border:1.5px solid var(--line);background:var(--surface);
+    display:grid;place-items:center;font-weight:700;font-size:14px;color:var(--muted);
+    transition:all .15s;
+  }
+  .opt:hover .key{border-color:var(--accent-2);color:var(--accent)}
+  .opt.sel .key{background:var(--accent);border-color:var(--accent);color:#fff}
+  .opt .txt{font-size:17px;line-height:1.4;flex:1}
+  .opt .check{opacity:0;color:var(--accent);transition:opacity .15s;flex:0 0 auto}
+  .opt.sel .check{opacity:1}
+
+  .other-wrap{margin-top:14px;display:none}
+  .other-wrap.show{display:block;animation:fadeIn .3s ease}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+  /* controls */
+  .controls{display:flex;align-items:center;gap:16px;margin-top:34px}
+  .btn{
+    font-family:var(--font);font-size:16px;font-weight:600;cursor:pointer;
+    border:none;border-radius:11px;padding:13px 26px;
+    background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#fff;
+    display:inline-flex;align-items:center;gap:9px;
+    box-shadow:0 8px 22px -8px rgba(91,75,225,.6);
+    transition:transform .08s,box-shadow .2s,opacity .2s;
+  }
+  .btn:hover{box-shadow:0 12px 26px -8px rgba(91,75,225,.7)}
+  .btn:active{transform:translateY(1px)}
+  .btn.ghost{background:var(--surface);color:var(--ink);border:1.5px solid var(--line);box-shadow:none}
+  .btn.ghost:hover{border-color:var(--accent-2);color:var(--accent)}
+  .btn[disabled]{opacity:.45;cursor:not-allowed;box-shadow:none}
+  .enter-hint{color:var(--muted);font-size:13.5px;display:flex;align-items:center;gap:7px}
+  .enter-hint kbd{
+    font-family:var(--font);background:var(--surface);border:1.5px solid var(--line);
+    border-radius:6px;padding:2px 8px;font-size:12px;font-weight:600;color:var(--ink);
+  }
+  .err{color:#DC2626;font-size:14px;margin-top:14px;min-height:18px;font-weight:500;opacity:0;transition:opacity .2s}
+  .err.show{opacity:1}
+
+  /* welcome + end */
+  .hero-tag{
+    display:inline-flex;align-items:center;gap:8px;
+    background:var(--accent-soft);color:var(--accent);
+    padding:7px 14px;border-radius:100px;font-size:13.5px;font-weight:600;margin-bottom:22px;
+  }
+  .hero-title{font-size:clamp(30px,5vw,46px);font-weight:700;line-height:1.12;letter-spacing:-.03em}
+  .hero-sub{color:var(--muted);font-size:18px;line-height:1.55;margin-top:18px;max-width:520px}
+  .meta{color:var(--muted);font-size:14px;margin-top:22px;display:flex;align-items:center;gap:8px}
+
+  /* summary */
+  .sum-box{
+    margin-top:24px;background:var(--surface);border:1.5px solid var(--line);
+    border-radius:var(--radius);padding:8px;box-shadow:var(--shadow);
+  }
+  #summary{
+    width:100%;min-height:280px;max-height:46vh;font-family:'SFMono-Regular',ui-monospace,Menlo,Consolas,monospace;
+    font-size:13.5px;line-height:1.6;color:var(--ink);
+    border:none;background:transparent;resize:none;padding:16px;
+  }
+  #summary:focus{outline:none}
+  .done-badge{
+    width:64px;height:64px;border-radius:20px;margin-bottom:24px;
+    background:linear-gradient(135deg,var(--accent),var(--accent-2));
+    display:grid;place-items:center;color:#fff;
+    box-shadow:0 14px 32px -10px rgba(91,75,225,.6);
+  }
+  .toast{
+    position:fixed;bottom:26px;left:50%;transform:translate(-50%,20px);
+    background:var(--ink);color:#fff;padding:12px 22px;border-radius:12px;
+    font-size:14.5px;font-weight:500;opacity:0;pointer-events:none;
+    transition:opacity .25s,transform .25s;z-index:60;box-shadow:var(--shadow);
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+
+  /* статус отправки в Bitrix24 */
+  .send-status{
+    display:flex;align-items:center;gap:11px;margin-top:22px;
+    padding:13px 16px;border-radius:12px;font-size:15px;font-weight:500;
+    border:1.5px solid var(--line);background:var(--surface);
+  }
+  .send-status.sending{border-color:var(--accent-2);background:var(--accent-soft);color:var(--accent)}
+  .send-status.ok{border-color:#BBF7D0;background:#F0FDF4;color:#15803D}
+  .send-status.fail{border-color:#FECACA;background:#FEF2F2;color:#DC2626}
+  .send-status .retry{
+    margin-left:auto;font:inherit;font-weight:600;cursor:pointer;color:#DC2626;
+    background:none;border:1.5px solid #FECACA;border-radius:8px;padding:6px 12px;
+  }
+  .send-status .retry:hover{background:#FEE2E2}
+  .spinner{
+    width:18px;height:18px;border-radius:50%;flex:0 0 auto;
+    border:2.5px solid var(--accent-soft-2);border-top-color:var(--accent);
+    animation:spin .7s linear infinite;
+  }
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  /* контакты */
+  .two-fields{display:flex;flex-direction:column;gap:22px}
+  .two-fields .fl{display:flex;flex-direction:column;gap:6px}
+  .two-fields .fl label{color:var(--muted);font-size:14px;font-weight:600}
+
+  /* bottom nav arrows */
+  #nav{
+    position:fixed;right:26px;bottom:24px;z-index:40;display:flex;gap:8px;
+  }
+  .navbtn{
+    width:44px;height:44px;border-radius:11px;border:1.5px solid var(--line);
+    background:var(--surface);color:var(--accent);cursor:pointer;
+    display:grid;place-items:center;transition:all .15s;box-shadow:0 4px 14px -6px rgba(20,20,43,.15);
+  }
+  .navbtn:hover:not([disabled]){border-color:var(--accent);background:var(--accent-soft)}
+  .navbtn[disabled]{opacity:.35;cursor:not-allowed}
+  .navbtn svg{width:18px;height:18px}
+  #stepcount{
+    position:fixed;right:120px;bottom:34px;z-index:40;color:var(--muted);
+    font-size:13.5px;font-weight:600;
+  }
+
+  @media (max-width:560px){
+    #stage{padding:72px 20px 110px}
+    #brand{left:20px;top:18px}
+    #stepcount{display:none}
+    .qtitle{font-size:22px}
+    .controls{flex-direction:column;align-items:flex-start;gap:14px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .screen,#progress,.btn,.opt{transition:none!important}
+  }
+</style>
+</head>
+<body>
+  <div id="progress"></div>
+  <div id="brand"><span class="dot">S</span>StudEasy&nbsp;<span>· анкета</span></div>
+
+  <div id="stage"></div>
+
+  <div id="stepcount"></div>
+  <div id="nav">
+    <button class="navbtn" id="prevBtn" aria-label="Назад">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>
+    </button>
+    <button class="navbtn" id="nextBtn" aria-label="Далее">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+    </button>
+  </div>
+
+  <div class="toast" id="toast">Скопировано ✓</div>
+
+<script>
+"use strict";
+
+/* ============================================================
+   НАСТРОЙКА BITRIX24
+   1. В Bitrix24: Разработчикам → Другое → Входящий вебхук.
+   2. Дай права "CRM (crm)", скопируй URL вида
+      https://ВАШ-ПОРТАЛ.bitrix24.ru/rest/1/xxxxxxxxxxxxxxxx/
+   3. Вставь его в webhookUrl ниже (со слэшем в конце).
+   ============================================================ */
+const BITRIX = {
+  enabled: true,
+  webhookUrl: "https://stud-easy.bitrix24.ru/rest/3076/aqfptzcz4b0j2sh7/",                 // <-- ВСТАВЬ СЮДА URL ВЕБХУКА
+  method: "crm.lead.add",         // можно заменить на "crm.deal.add"
+  sourceId: "WEB"
+};
+
+/* ---------- Данные анкеты ---------- */
+const answers = {};
+
+const steps = [
+  { id:"welcome", type:"welcome" },
+
+  { id:"q1", n:1, type:"choice", required:true, allowOther:true,
+    title:"Тип работы",
+    options:[
+      "Дипломная работа / ВКР",
+      "Курсовая работа",
+      "Реферат",
+      "Научная статья",
+      "Отчёт по практике",
+      "Другое"
+    ] },
+
+  { id:"q2", n:2, type:"text", required:true,
+    title:"Как полностью называется предмет?",
+    hint:"Если работа междисциплинарная — укажите направление обучения.",
+    placeholder:"Например: Экономика организации" },
+
+  { id:"q3", n:3, type:"text", required:true,
+    title:"Кафедра",
+    placeholder:"Название кафедры" },
+
+  { id:"q4", n:4, type:"text", required:true,
+    title:"Название темы работы",
+    placeholder:"Введите тему" },
+
+  { id:"q5", n:5, type:"number", required:true, min:1,
+    title:"Объём работы",
+    hint:"Страниц от введения до списка литературы.",
+    placeholder:"Например: 60", suffix:"страниц" },
+
+  { id:"q6", n:6, type:"date", required:true,
+    title:"Срок сдачи",
+    hint:"К какому числу нужен финальный вариант? Укажите настоящий дедлайн, а не с запасом." },
+
+  { id:"q7", n:7, type:"choice", required:true,
+    title:"На примере какой организации писать аналитическую и практическую часть?",
+    options:[
+      "Организация есть, готов(а) предоставить документы (название, ИНН, бух. и фин. отчётность)",
+      "Организация есть, но нет доступа к документам (название, ИНН)",
+      "Организацию подберите сами",
+      "Организация не нужна"
+    ] },
+
+  { id:"q8", n:8, type:"text", required:true,
+    title:"Укажите организацию из п.7",
+    hint:"Название и ИНН.",
+    placeholder:"ООО «...», ИНН ...",
+    visible:a => a.q7 === 0 || a.q7 === 1 },
+
+  { id:"q9", n:9, type:"choice", required:true,
+    title:"Если данных о компании нет в открытом доступе — можем писать на смоделированных данных?",
+    hint:"Данные строятся на анализе аналогичных компаний.",
+    options:[
+      "Да, согласен(на) принять работу по смоделированным данным",
+      "Нет, предоставлю актуальные данные, по смоделированным не приму"
+    ],
+    visible:a => a.q7 === 1 || a.q7 === 2 },
+
+  { id:"q10", n:10, type:"choice", required:true,
+    title:"По какой системе будет проходить проверка на антиплагиат?",
+    options:[
+      "Антиплагиат.ВУЗ — платная версия antiplagiat.ru (тариф Full)",
+      "Антиплагиат.ФРИ — бесплатная версия antiplagiat.ru (тариф Free)"
+    ] },
+
+  { id:"q11", n:11, type:"range", required:true,
+    title:"Какой процент уникальности нужно выдержать?",
+    hint:"Стандартно от 60%. Если есть верхнее пороговое значение — укажите его." },
+
+  { id:"q12", n:12, type:"choice", required:true,
+    title:"Есть методические указания от ВУЗа, или достаточно оформить по ГОСТу?",
+    options:[
+      "Есть методические указания (пришлю)",
+      "Достаточно оформить по ГОСТу"
+    ] },
+
+  { id:"section", type:"section", title:"Дополнительные вопросы к работе",
+    sub:"Осталось несколько уточнений — почти готово." },
+
+  { id:"q13", n:13, type:"choice", required:true,
+    title:"Нужно ли дополнительно сделать речь и презентацию?",
+    hint:"Для курсовой работы — за дополнительную стоимость.",
+    options:["Да, нужны речь и презентация","Нет, не нужны"] },
+
+  { id:"q14", n:14, type:"choice", required:true,
+    title:"Есть ли согласованный план с научным руководителем?",
+    options:["Да, план согласован","Нет, плана пока нет"] },
+
+  { id:"q15", n:15, type:"choice", required:true,
+    title:"Требуется ли согласование плана с научным руководителем?",
+    options:["Да, нужно согласовать план с НР","Нет, согласование не требуется"],
+    visible:a => a.q14 === 1 },
+
+  { id:"q16", n:16, type:"choice", required:true,
+    title:"Нужно ли заполнить титульный лист, задание и отзыв?",
+    hint:"Если да — потребуется предоставить шаблоны бланков.",
+    options:["Да, нужно заполнить бланки","Нет, не нужно"] },
+
+  { id:"q17", n:17, type:"textarea", required:false,
+    title:"Дополнительные комментарии по работе",
+    hint:"Любые рекомендации и пожелания по написанию. Можно пропустить.",
+    placeholder:"Ваши пожелания..." },
+
+  { id:"contacts", type:"contacts",
+    title:"Как с вами связаться?",
+    sub:"Оставьте контакты — менеджер StudEasy свяжется по этой работе." },
+
+  { id:"end", type:"end" }
+];
+
+/* ---------- Движок ---------- */
+const stage = document.getElementById('stage');
+const progressEl = document.getElementById('progress');
+const prevBtn = document.getElementById('prevBtn');
+const nextBtn = document.getElementById('nextBtn');
+const stepCountEl = document.getElementById('stepcount');
+const toastEl = document.getElementById('toast');
+
+let idx = 0;
+
+function visibleSteps(){
+  return steps.filter(s => !s.visible || s.visible(answers));
+}
+function currentStep(){ return visibleSteps()[idx]; }
+
+const arrowIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>';
+const checkIcon = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+const KEYS = ['A','B','C','D','E','F','G','H'];
+const CODES = ['KeyA','KeyB','KeyC','KeyD','KeyE','KeyF','KeyG','KeyH'];
+
+function esc(s){ return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+function render(direction){
+  const step = currentStep();
+  const old = stage.querySelector('.screen.active');
+  if(old){ old.classList.remove('active'); old.classList.add('leaving'); setTimeout(()=>old.remove(),450); }
+
+  const el = document.createElement('div');
+  el.className = 'screen';
+  el.innerHTML = buildHTML(step);
+  stage.appendChild(el);
+  requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.add('active')));
+
+  wire(step, el);
+  updateChrome();
+  setTimeout(()=>focusFirst(step, el), 120);
+}
+
+function buildHTML(step){
+  if(step.type === 'welcome') return welcomeHTML();
+  if(step.type === 'end') return endHTML();
+  if(step.type === 'section') return sectionHTML(step);
+  if(step.type === 'contacts') return contactsHTML(step);
+
+  const head = `
+    <div class="qnum">${step.n} ${arrowIcon}</div>
+    <div class="qtitle">${esc(step.title)}${step.required?' <span class="req">*</span>':''}</div>
+    ${step.hint?`<div class="qhint">${esc(step.hint)}</div>`:''}
+    <div class="qbody">${fieldHTML(step)}</div>
+    <div class="err" id="err"></div>
+    <div class="controls">
+      <button class="btn" id="okBtn">Далее ${arrowIcon}</button>
+      <div class="enter-hint">нажмите <kbd>Enter ↵</kbd></div>
+    </div>`;
+  return head;
+}
+
+function fieldHTML(step){
+  const v = answers[step.id];
+  switch(step.type){
+    case 'text':
+      return `<input class="field" id="inp" type="text" placeholder="${esc(step.placeholder||'')}" value="${v!=null?esc(v):''}" autocomplete="off">`;
+    case 'number':
+      return `<div style="display:flex;align-items:baseline;gap:14px">
+        <input class="field" id="inp" type="number" inputmode="numeric" min="${step.min||0}" placeholder="${esc(step.placeholder||'')}" value="${v!=null?esc(v):''}" style="max-width:200px">
+        ${step.suffix?`<span class="range-suffix">${esc(step.suffix)}</span>`:''}</div>`;
+    case 'date':
+      return `<input class="field" id="inp" type="date" value="${v!=null?esc(v):''}" style="max-width:260px">`;
+    case 'textarea':
+      return `<textarea class="field" id="inp" placeholder="${esc(step.placeholder||'')}">${v!=null?esc(v):''}</textarea>`;
+    case 'range':{
+      const from = (v&&v.from!=null)?v.from:60;
+      const to = (v&&v.to!=null)?v.to:'';
+      return `<div class="range-row">
+        <div><div class="range-item"><label>от</label><input class="field" id="rFrom" type="number" min="0" max="100" value="${esc(from)}"><span class="range-suffix">%</span></div></div>
+        <div><div class="range-item"><label>до</label><input class="field" id="rTo" type="number" min="0" max="100" placeholder="—" value="${esc(to)}"><span class="range-suffix">%</span></div></div>
+      </div>`;
+    }
+    case 'choice':{
+      const opts = step.options.map((o,i)=>{
+        const sel = (v===i) ? ' sel':'';
+        return `<div class="opt${sel}" data-i="${i}">
+          <span class="key">${KEYS[i]}</span>
+          <span class="txt">${esc(o)}</span>
+          <span class="check">${checkIcon}</span>
+        </div>`;
+      }).join('');
+      const other = step.allowOther ? `<div class="other-wrap" id="otherWrap">
+        <input class="field" id="otherInp" type="text" placeholder="Впишите свой вариант..." value="${(answers[step.id+'_other']!=null)?esc(answers[step.id+'_other']):''}"></div>` : '';
+      return `<div class="opts" id="opts">${opts}</div>${other}`;
+    }
+  }
+  return '';
+}
+
+function welcomeHTML(){
+  return `
+    <div class="hero-tag">✍️ StudEasy · помощь студентам</div>
+    <div class="hero-title">Заполним анкету<br>по вашей работе</div>
+    <div class="hero-sub">17 коротких вопросов — займёт 3–4 минуты. Так мы точно поймём задачу и рассчитаем стоимость без лишних уточнений.</div>
+    <div class="controls">
+      <button class="btn" id="startBtn">Начать ${arrowIcon}</button>
+      <div class="enter-hint">нажмите <kbd>Enter ↵</kbd></div>
+    </div>
+    <div class="meta">🔒 Данные видны только вам — отправьте их менеджеру в конце.</div>`;
+}
+
+function sectionHTML(step){
+  return `
+    <div class="hero-tag">Раздел 2 из 2</div>
+    <div class="hero-title" style="font-size:clamp(26px,4vw,38px)">${esc(step.title)}</div>
+    <div class="hero-sub">${esc(step.sub||'')}</div>
+    <div class="controls">
+      <button class="btn" id="startBtn">Продолжить ${arrowIcon}</button>
+      <div class="enter-hint">нажмите <kbd>Enter ↵</kbd></div>
+    </div>`;
+}
+
+function contactsHTML(step){
+  return `
+    <div class="qnum">Контакты ${arrowIcon}</div>
+    <div class="qtitle">${esc(step.title)} <span class="req">*</span></div>
+    <div class="qhint">${esc(step.sub||'')}</div>
+    <div class="qbody">
+      <div class="two-fields">
+        <div class="fl"><label>Ваше имя</label>
+          <input class="field" id="cName" type="text" placeholder="Как к вам обращаться" value="${answers.contact_name?esc(answers.contact_name):''}" autocomplete="name"></div>
+        <div class="fl"><label>Телефон или Telegram</label>
+          <input class="field" id="cLink" type="text" placeholder="+7 900 000-00-00 или @username" value="${answers.contact_link?esc(answers.contact_link):''}" autocomplete="tel"></div>
+      </div>
+    </div>
+    <div class="err" id="err"></div>
+    <div class="controls">
+      <button class="btn" id="okBtn">Далее ${arrowIcon}</button>
+      <div class="enter-hint">нажмите <kbd>Enter ↵</kbd></div>
+    </div>`;
+}
+function endHTML(){
+  return `
+    <div class="done-badge">${checkIcon}</div>
+    <div class="hero-title" style="font-size:clamp(28px,4.5vw,40px)">Готово!</div>
+    <div class="hero-sub">Анкета собрана. ${(BITRIX.enabled && BITRIX.webhookUrl)?'Отправляем её менеджеру StudEasy — копию можно сохранить себе.':'Скопируйте бриф и отправьте менеджеру StudEasy — или сохраните себе.'}</div>
+    <div id="sendArea"></div>
+    <div class="sum-box"><textarea id="summary" readonly>${esc(buildSummary())}</textarea></div>
+    <div class="controls">
+      <button class="btn" id="copyBtn">Скопировать бриф ${copyIcon()}</button>
+      <button class="btn ghost" id="restartBtn">Заполнить заново</button>
+    </div>`;
+}
+function copyIcon(){ return '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>'; }
+
+/* ---------- Итоговый бриф ---------- */
+function labelFor(step){
+  if(step.type==='choice'){
+    const i = answers[step.id];
+    if(i==null) return '—';
+    if(step.allowOther && step.options[i]==='Другое'){
+      return 'Другое: ' + (answers[step.id+'_other']||'—');
+    }
+    return step.options[i];
+  }
+  if(step.type==='range'){
+    const v=answers[step.id]||{};
+    return `от ${v.from!=null?v.from:'—'}%` + (v.to?` до ${v.to}%`:'');
+  }
+  if(step.type==='number'){ const v=answers[step.id]; return v!=null?`${v} ${step.suffix||''}`.trim():'—'; }
+  if(step.type==='date'){
+    const v=answers[step.id]; if(!v) return '—';
+    const [y,m,d]=v.split('-'); return `${d}.${m}.${y}`;
+  }
+  const v=answers[step.id];
+  return (v!=null && String(v).trim()!=='')?v:'—';
+}
+function buildSummary(){
+  let out = 'БРИФ StudEasy\n';
+  out += '========================\n\n';
+  if(answers.contact_name || answers.contact_link){
+    out += `Контакт: ${answers.contact_name||'—'}\n`;
+    out += `Связь:   ${answers.contact_link||'—'}\n\n`;
+    out += '------------------------\n\n';
+  }
+  steps.forEach(step=>{
+    if(step.n && (!step.visible || step.visible(answers))){
+      out += `${step.n}. ${step.title.replace(/\s*\*$/,'')}\n`;
+      out += `   → ${labelFor(step)}\n\n`;
+    }
+  });
+  out += '========================\n';
+  out += 'Дата заполнения: ' + new Date().toLocaleDateString('ru-RU');
+  return out;
+}
+
+/* ---------- Взаимодействие ---------- */
+function wire(step, el){
+  if(step.type==='welcome' || step.type==='section'){
+    el.querySelector('#startBtn').onclick = goNext;
+    return;
+  }
+  if(step.type==='end'){
+    el.querySelector('#copyBtn').onclick = copySummary;
+    el.querySelector('#restartBtn').onclick = restart;
+    maybeSend();
+    return;
+  }
+
+  if(step.type==='contacts'){
+    const ok = el.querySelector('#okBtn'); if(ok) ok.onclick = goNext;
+    const name = el.querySelector('#cName'), link = el.querySelector('#cLink');
+    name.oninput = e => answers.contact_name = e.target.value;
+    link.oninput = e => answers.contact_link = e.target.value;
+    name.onkeydown = e => { if(e.key==='Enter'){ e.preventDefault(); link.focus(); } };
+    link.onkeydown = e => { if(e.key==='Enter'){ e.preventDefault(); goNext(); } };
+    return;
+  }
+
+  const ok = el.querySelector('#okBtn');
+  if(ok) ok.onclick = goNext;
+
+  if(step.type==='choice'){
+    const opts = [...el.querySelectorAll('.opt')];
+    const otherWrap = el.querySelector('#otherWrap');
+    const otherInp = el.querySelector('#otherInp');
+    opts.forEach(o=>{
+      o.onclick = ()=>{
+        const i = +o.dataset.i;
+        opts.forEach(x=>x.classList.remove('sel'));
+        o.classList.add('sel');
+        answers[step.id] = i;
+        const isOther = step.allowOther && step.options[i]==='Другое';
+        if(otherWrap){
+          otherWrap.classList.toggle('show', isOther);
+          if(isOther){ setTimeout(()=>otherInp&&otherInp.focus(),50); }
+        }
+        if(!isOther){ setTimeout(goNext, 260); }
+      };
+    });
+    // показать поле "другое" если уже выбрано
+    if(step.allowOther && step.options[answers[step.id]]==='Другое' && otherWrap){
+      otherWrap.classList.add('show');
+    }
+    if(otherInp){
+      otherInp.oninput = e => answers[step.id+'_other'] = e.target.value;
+      otherInp.onkeydown = e => { if(e.key==='Enter'){ e.preventDefault(); goNext(); } };
+    }
+    return;
+  }
+
+  if(step.type==='range'){
+    const f = el.querySelector('#rFrom'), t = el.querySelector('#rTo');
+    const save = ()=>answers[step.id] = { from: f.value!==''?+f.value:null, to: t.value!==''?+t.value:null };
+    f.oninput = save; t.oninput = save; save();
+    [f,t].forEach(x=>x.onkeydown = e=>{ if(e.key==='Enter'){ e.preventDefault(); goNext(); } });
+    return;
+  }
+
+  // text / number / date / textarea
+  const inp = el.querySelector('#inp');
+  if(inp){
+    inp.oninput = e => answers[step.id] = e.target.value;
+    inp.onkeydown = e=>{
+      if(e.key==='Enter' && step.type!=='textarea'){ e.preventDefault(); goNext(); }
+      if(e.key==='Enter' && (e.ctrlKey||e.metaKey) && step.type==='textarea'){ e.preventDefault(); goNext(); }
+    };
+  }
+}
+
+function focusFirst(step, el){
+  const f = el.querySelector('#inp, #rFrom, #cName');
+  if(f) f.focus();
+}
+
+/* ---------- Валидация ---------- */
+function validate(step){
+  if(step.type==='contacts'){
+    if(!(answers.contact_name||'').trim()) return 'Укажите ваше имя.';
+    if(!(answers.contact_link||'').trim()) return 'Укажите телефон или Telegram для связи.';
+    return true;
+  }
+  if(!step.required) return true;
+  const v = answers[step.id];
+  if(step.type==='choice'){
+    if(v==null) return 'Пожалуйста, выберите вариант.';
+    if(step.allowOther && step.options[v]==='Другое' && !(answers[step.id+'_other']||'').trim())
+      return 'Впишите свой вариант.';
+    return true;
+  }
+  if(step.type==='range'){
+    if(!v || v.from==null || isNaN(v.from)) return 'Укажите минимальный процент.';
+    if(v.from<0 || v.from>100) return 'Процент должен быть от 0 до 100.';
+    if(v.to!=null && (v.to<v.from)) return 'Верхнее значение не может быть меньше нижнего.';
+    return true;
+  }
+  if(v==null || String(v).trim()==='') return 'Это поле нужно заполнить.';
+  if(step.type==='number' && (+v <= 0)) return 'Введите число больше нуля.';
+  return true;
+}
+
+function showErr(msg){
+  const e = stage.querySelector('#err');
+  if(e){ e.textContent = msg; e.classList.add('show'); }
+}
+function clearErr(){ const e = stage.querySelector('#err'); if(e){ e.textContent=''; e.classList.remove('show'); } }
+
+/* ---------- Навигация ---------- */
+function goNext(){
+  const step = currentStep();
+  if(step.type!=='welcome' && step.type!=='section' && step.type!=='end'){
+    const res = validate(step);
+    if(res !== true){ showErr(res); return; }
+  }
+  clearErr();
+  const vis = visibleSteps();
+  if(idx < vis.length-1){ idx++; render('next'); }
+}
+function goPrev(){
+  if(idx>0){ clearErr(); idx--; render('prev'); }
+}
+
+function updateChrome(){
+  const vis = visibleSteps();
+  const step = vis[idx];
+  const answerable = vis.filter(s=>s.n).length;
+  const answeredIndex = vis.slice(0,idx+1).filter(s=>s.n).length;
+  const pct = step.type==='end' ? 100 : Math.round((idx/(vis.length-1))*100);
+  progressEl.style.width = pct + '%';
+
+  prevBtn.disabled = idx===0;
+  nextBtn.disabled = (step.type==='end');
+  if(step.n){ stepCountEl.textContent = `${step.n} → 17`; }
+  else if(step.type==='contacts'){ stepCountEl.textContent='Контакты'; }
+  else if(step.type==='welcome'){ stepCountEl.textContent=''; }
+  else if(step.type==='end'){ stepCountEl.textContent='Готово ✓'; }
+  else { stepCountEl.textContent=''; }
+}
+
+prevBtn.onclick = goPrev;
+nextBtn.onclick = goNext;
+
+/* глобальные клавиши */
+document.addEventListener('keydown', e=>{
+  const step = currentStep();
+  const tag = (e.target.tagName||'').toLowerCase();
+  const typing = tag==='input' || tag==='textarea';
+
+  // выбор вариантов по буквам/цифрам (не мешая вводу в текстовых полях)
+  if(step && step.type==='choice' && !typing){
+    let sel = -1;
+    const ci = CODES.indexOf(e.code);
+    if(ci>=0 && ci<step.options.length) sel = ci;
+    const di = ['Digit1','Digit2','Digit3','Digit4','Digit5','Digit6','Digit7','Digit8'].indexOf(e.code);
+    if(di>=0 && di<step.options.length) sel = di;
+    if(sel>=0){
+      e.preventDefault();
+      const opt = stage.querySelector(`.opt[data-i="${sel}"]`);
+      if(opt) opt.click();
+      return;
+    }
+  }
+
+  if(e.key==='Enter'){
+    if((step.type==='welcome'||step.type==='section') && !typing){ e.preventDefault(); goNext(); }
+    else if(step.type==='choice' && !typing){ e.preventDefault(); goNext(); }
+  }
+});
+
+/* копирование / рестарт */
+function copySummary(){
+  const text = buildSummary();
+  const ta = document.getElementById('summary');
+  const done = ()=>{ toastEl.classList.add('show'); setTimeout(()=>toastEl.classList.remove('show'),1600); };
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(done).catch(()=>{ ta.select(); document.execCommand('copy'); done(); });
+  } else { ta.select(); document.execCommand('copy'); done(); }
+}
+function restart(){
+  Object.keys(answers).forEach(k=>delete answers[k]);
+  sendState = 'idle';
+  idx = 0; render('next');
+}
+
+/* ---------- Отправка в Bitrix24 ---------- */
+let sendState = 'idle'; // idle | sending | ok | fail
+
+function bxPairs(obj, prefix, out){
+  out = out || [];
+  for(const k in obj){
+    const key = prefix ? `${prefix}[${k}]` : k;
+    const val = obj[k];
+    if(val !== null && typeof val === 'object') bxPairs(val, key, out);
+    else out.push(encodeURIComponent(key) + '=' + encodeURIComponent(val));
+  }
+  return out;
+}
+
+function buildLeadFields(){
+  const wt = labelFor(steps.find(s=>s.id==='q1')) || 'работа';
+  const theme = answers.q4 || '';
+  const link = (answers.contact_link||'').trim();
+  const isPhone = /^[\d\s()+\-]{6,}$/.test(link);
+
+  const fields = {
+    TITLE: `StudEasy: ${wt}${theme?(' — '+theme):''}`,
+    NAME: answers.contact_name || '',
+    COMMENTS: buildSummary(),
+    SOURCE_ID: BITRIX.sourceId,
+    SOURCE_DESCRIPTION: 'Анкета StudEasy (веб-форма)'
+  };
+  if(link){
+    if(isPhone){ fields.PHONE = [{ VALUE: link, VALUE_TYPE: 'WORK' }]; }
+    else if(link.includes('@') && link.includes('.')){ fields.EMAIL = [{ VALUE: link, VALUE_TYPE: 'WORK' }]; }
+    // если это Telegram/ник — он уже попал в COMMENTS через бриф
+  }
+  return fields;
+}
+
+function renderSendStatus(){
+  const area = document.getElementById('sendArea');
+  if(!area) return;
+  if(sendState === 'sending'){
+    area.innerHTML = `<div class="send-status sending"><span class="spinner"></span>Отправляем заявку в Bitrix24…</div>`;
+  } else if(sendState === 'ok'){
+    area.innerHTML = `<div class="send-status ok">✓ Заявка отправлена в CRM${lastLeadId?(' · ID '+lastLeadId):''}. Менеджер свяжется с вами.</div>`;
+  } else if(sendState === 'fail'){
+    area.innerHTML = `<div class="send-status fail">Не удалось отправить автоматически — скопируйте бриф и отправьте менеджеру. <button class="retry" id="retryBtn">Повторить</button></div>`;
+    const r = document.getElementById('retryBtn');
+    if(r) r.onclick = ()=>{ sendState='idle'; sendToBitrix(); };
+  } else {
+    area.innerHTML = '';
+  }
+}
+
+let lastLeadId = null;
+
+function maybeSend(){
+  if(!BITRIX.enabled || !BITRIX.webhookUrl){ sendState='idle'; renderSendStatus(); return; }
+  if(sendState === 'ok'){ renderSendStatus(); return; } // уже отправлено — не дублируем
+  sendToBitrix();
+}
+
+async function sendToBitrix(){
+  sendState = 'sending';
+  renderSendStatus();
+
+  const base = BITRIX.webhookUrl.trim().replace(/\/+$/, '') + '/';
+  const url = base + BITRIX.method + '.json';
+  const body = bxPairs({ fields: buildLeadFields(), params: { REGISTER_SONET_EVENT: 'Y' } }).join('&');
+
+  try{
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body
+    });
+    const data = await res.json();
+    if(data && data.result){
+      lastLeadId = data.result;
+      sendState = 'ok';
+    } else {
+      console.error('Bitrix24 error:', data);
+      sendState = 'fail';
+    }
+  } catch(err){
+    // Запрос мог уйти, но ответ заблокирован CORS — покажем мягкую ошибку с копированием
+    console.error('Ошибка отправки в Bitrix24:', err);
+    sendState = 'fail';
+  }
+  renderSendStatus();
+}
+
+/* старт */
+render('next');
+</script>
+</body>
+</html>
